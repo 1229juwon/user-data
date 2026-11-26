@@ -106,10 +106,11 @@ def test_job_api_persists_results_and_streams_progress(tmp_path) -> None:
                 receive=receive,
             )
             stream_response = await stream_job_events(job_id, request)
-            stream_body = b"".join(
+            stream_chunks = [
                 chunk if isinstance(chunk, bytes) else chunk.encode()
                 async for chunk in stream_response.body_iterator
-            ).decode("utf-8")
+            ]
+            stream_body = b"".join(stream_chunks).decode("utf-8")
 
             progress_events = [
                 event["data"] for event in event_data if event["event"] == "progress"

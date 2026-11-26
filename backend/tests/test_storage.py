@@ -94,7 +94,8 @@ def test_job_collection_time_defaults_to_creation_time(tmp_path) -> None:
     stored_job = get_job(job.id, db_path)
 
     assert stored_job is not None
-    assert stored_job.source_type is SourceType.PREFETCHED
+    # source_type is fixed at creation; update_job must not relabel a live job.
+    assert stored_job.source_type is SourceType.LIVE
     assert stored_job.collected_at == timestamp(25)
     assert stored_job.status is JobStatus.RUNNING
 

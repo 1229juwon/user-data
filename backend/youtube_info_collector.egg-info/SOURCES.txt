@@ -1,8 +1,0 @@
-pyproject.toml
-app/__init__.py
-app/main.py
-youtube_info_collector.egg-info/PKG-INFO
-youtube_info_collector.egg-info/SOURCES.txt
-youtube_info_collector.egg-info/dependency_links.txt
-youtube_info_collector.egg-info/requires.txt
-youtube_info_collector.egg-info/top_level.txt

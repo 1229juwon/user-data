@@ -126,8 +126,14 @@ class YouTubeApiClient:
 
 
 class YouTubeApiCollector:
-    def __init__(self, client: YouTubeApiClient) -> None:
+    def __init__(
+        self,
+        client: YouTubeApiClient,
+        *,
+        source_type: SourceType = SourceType.LIVE,
+    ) -> None:
         self._client = client
+        self._source_type = source_type
 
     async def collect(
         self, *, query: str, job_id: UUID, max_items: int
@@ -162,8 +168,11 @@ class YouTubeApiCollector:
                     break
 
             next_page_token = page.get("nextPageToken")
-            if len(candidates) >= MAX_RESULTS_PER_REQUEST or (
-                not isinstance(next_page_token, str) or not next_page_token
+            if (
+                len(candidates) >= MAX_RESULTS_PER_REQUEST
+                or len(seen_video_ids) >= max_items
+                or not isinstance(next_page_token, str)
+                or not next_page_token
             ):
                 if candidates:
                     async for item in self._collect_batch(candidates, job_id):
@@ -227,8 +236,8 @@ class YouTubeApiCollector:
         if failure is not None:
             raise failure
 
-    @staticmethod
     def _failed_item(
+        self,
         video_id: str,
         search_result: Mapping[str, Any],
         job_id: UUID,
@@ -239,7 +248,7 @@ class YouTubeApiCollector:
                 job_id=job_id,
                 video_id=video_id,
                 method=ItemMethod.API,
-                source_type=SourceType.LIVE,
+                source_type=self._source_type,
                 collected_at=utc_now(),
                 url=f"https://www.youtube.com/watch?v={video_id}",
                 status=ItemStatus.ERROR,
@@ -248,9 +257,8 @@ class YouTubeApiCollector:
             search_result,
         )
 
-    @staticmethod
     def _successful_item(
-        video: Mapping[str, Any], job_id: UUID
+        self, video: Mapping[str, Any], job_id: UUID
     ) -> tuple[ItemRecord, Mapping[str, Any]]:
         video_id = video.get("id")
         if not isinstance(video_id, str) or not video_id:
@@ -275,7 +283,7 @@ class YouTubeApiCollector:
             job_id=job_id,
             video_id=video_id,
             method=ItemMethod.API,
-            source_type=SourceType.LIVE,
+            source_type=self._source_type,
             collected_at=utc_now(),
             url=f"https://www.youtube.com/watch?v={video_id}",
             title=_string_or_none(snippet.get("title")),

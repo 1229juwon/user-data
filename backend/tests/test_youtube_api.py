@@ -173,7 +173,8 @@ def test_unconfirmed_network_failure_is_not_counted_as_used_quota() -> None:
 
 def test_video_mapping_keeps_unprovided_values_null() -> None:
     job_id = uuid4()
-    item, raw_json = YouTubeApiCollector._successful_item(
+    collector = YouTubeApiCollector(None)  # type: ignore[arg-type]
+    item, raw_json = collector._successful_item(
         {
             "id": "fixture-video",
             "snippet": {"title": "fixture title"},
@@ -191,3 +192,58 @@ def test_video_mapping_keeps_unprovided_values_null() -> None:
     assert item.platform_ad_label is None
     assert item.platform_ad_label_source is None
     assert raw_json["id"] == "fixture-video"
+
+
+def test_collect_fetches_details_when_limit_reached_before_last_page() -> None:
+    """fixture: search page with nextPageToken and more results than max_items."""
+
+    async def run() -> None:
+        paths: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            paths.append(request.url.path)
+            if request.url.path.endswith("/search"):
+                return httpx.Response(
+                    200,
+                    json={
+                        "nextPageToken": "fixture-next",
+                        "items": [
+                            {"id": {"videoId": f"fixture-{index}"}}
+                            for index in range(10)
+                        ],
+                    },
+                )
+            ids = request.url.params["id"].split(",")
+            return httpx.Response(
+                200, json={"items": [{"id": video_id} for video_id in ids]}
+            )
+
+        async def record_quota(method: str, units: int, confirmed: bool) -> None:
+            return None
+
+        client = YouTubeApiClient(
+            "fixture-secret",
+            on_quota_used=record_quota,
+            transport=httpx.MockTransport(handler),
+        )
+        try:
+            collector = YouTubeApiCollector(client)
+            results = [
+                result
+                async for result in collector.collect(
+                    query="fixture", job_id=uuid4(), max_items=3
+                )
+            ]
+        finally:
+            await client.close()
+
+        assert [result.item.video_id for result in results] == [
+            "fixture-0",
+            "fixture-1",
+            "fixture-2",
+        ]
+        assert all(result.item.status.value == "ok" for result in results)
+        assert sum(path.endswith("/search") for path in paths) == 1
+        assert sum(path.endswith("/videos") for path in paths) == 1
+
+    asyncio.run(run())

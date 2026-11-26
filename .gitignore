@@ -16,3 +16,6 @@ data/raw/*
 data/captures/*
 !data/captures/.gitkeep
 
+
+*.egg-info/
+data/.collection.lock

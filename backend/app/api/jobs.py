@@ -2,17 +2,17 @@ import asyncio
 from collections.abc import AsyncIterator
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
-from app.schemas import CollectionJob, CreateJobRequest, ItemRecord
+from app.schemas import CollectionJob, CreateJobRequest, ItemRecord, SourceType
 from app.services.events import JobEventBroker
 from app.services.jobs import (
     JobConflictError,
     JobManager,
     UnsupportedCollectionMethodError,
 )
-from app.storage import get_job, list_items
+from app.storage import get_job, list_items, list_jobs
 
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
@@ -38,6 +38,20 @@ async def create_collection_job(
         raise HTTPException(status_code=409, detail=str(error)) from error
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+@router.get("", response_model=list[CollectionJob])
+def list_collection_jobs(
+    request: Request,
+    source_type: SourceType | None = None,
+    limit: int = Query(default=100, ge=1, le=500),
+) -> list[CollectionJob]:
+    manager = _job_manager(request)
+    return list_jobs(
+        source_type.value if source_type is not None else None,
+        limit,
+        manager.db_path,
+    )
 
 
 @router.get("/{job_id}", response_model=CollectionJob)

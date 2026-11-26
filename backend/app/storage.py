@@ -135,9 +135,10 @@ def create_job(job: CollectionJob, db_path: Path = DATABASE_PATH) -> CollectionJ
 
 
 def update_job(job: CollectionJob, db_path: Path = DATABASE_PATH) -> CollectionJob:
+    # source_type은 생성 시점에 정해지며 이후 바꾸지 않는다.
+    # (live로 수집한 작업을 prefetched로 다시 라벨링하지 않는다. CLAUDE.md 3장)
     mutable_columns = (
         "status",
-        "source_type",
         "started_at",
         "finished_at",
         "api_quota_used",
@@ -220,3 +221,36 @@ def list_items(job_id: UUID, db_path: Path = DATABASE_PATH) -> list[ItemRecord]:
             (str(job_id),),
         ).fetchall()
     return [ItemRecord.model_validate(dict(row)) for row in rows]
+
+
+def list_jobs(
+    source_type: str | None = None,
+    limit: int = 100,
+    db_path: Path = DATABASE_PATH,
+) -> list[CollectionJob]:
+    query = "SELECT * FROM collection_jobs"
+    parameters: tuple[Any, ...] = ()
+    if source_type is not None:
+        query += " WHERE source_type = ?"
+        parameters = (source_type,)
+    query += " ORDER BY created_at DESC LIMIT ?"
+    with database_session(db_path) as connection:
+        rows = connection.execute(query, (*parameters, limit)).fetchall()
+    return [CollectionJob.model_validate(dict(row)) for row in rows]
+
+
+def get_item(item_id: UUID, db_path: Path = DATABASE_PATH) -> ItemRecord | None:
+    with database_session(db_path) as connection:
+        row = connection.execute(
+            "SELECT * FROM items WHERE id = ?", (str(item_id),)
+        ).fetchone()
+    return ItemRecord.model_validate(dict(row)) if row is not None else None
+
+
+def resolve_data_file(
+    stored_path: str,
+    expected_directory: str,
+    project_root: Path = PROJECT_ROOT,
+) -> Path:
+    relative = _validate_data_path(stored_path, expected_directory, project_root)
+    return project_root / Path(*PurePosixPath(relative).parts)

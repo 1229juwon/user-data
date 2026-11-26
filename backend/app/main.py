@@ -3,6 +3,7 @@ from typing import AsyncIterator
 
 from fastapi import FastAPI
 
+from app.api.items import router as items_router
 from app.api.jobs import router as jobs_router
 from app.services.jobs import JobManager
 
@@ -19,6 +20,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="YouTube 정보 수집", lifespan=lifespan)
 app.include_router(jobs_router)
+app.include_router(items_router)
 
 
 @app.get("/api/health")
