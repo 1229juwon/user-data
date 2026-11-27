@@ -19,3 +19,4 @@ data/captures/*
 
 *.egg-info/
 data/.collection.lock
+deploy/auth/htpasswd

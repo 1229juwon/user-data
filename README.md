@@ -72,6 +72,29 @@ npm run dev
 .\scripts\start-demo.ps1           # 시연용 실행 (--reload 없음)
 ```
 
+### 컨테이너 실행 (Docker Compose)
+
+```powershell
+docker compose up -d --build        # 화면: http://127.0.0.1:8080
+docker compose logs -f backend
+docker compose stop                 # 중지 (이미지와 데이터 유지)
+```
+
+- 구성: `frontend`(nginx: React 빌드 정적 제공 + `/api` 프록시, SSE 버퍼링 끔) → `backend`(FastAPI, Uvicorn 워커 1개, Playwright Chromium 포함).
+- 데이터: `./data`를 `/app/data`로 연결한다(`DATA_DIR`로 변경 가능). **로컬 서버(`start-demo.ps1`)와 컨테이너를 동시에 실행하지 않는다.** Windows와 Linux 컨테이너 사이에서는 동시 실행 잠금이 공유되지 않는다.
+- API 키는 루트 `.env`에서 `env_file`로 주입된다. `.dockerignore`가 `.env`와 `data/`를 이미지에서 제외한다.
+- 기본값은 이 PC에서만 접속(`HTTP_BIND=127.0.0.1`), 인증 끔(`BASIC_AUTH=off`)이다.
+- 외부 공개 시에는 Basic 인증을 반드시 켠다:
+
+  ```bash
+  printf 'admin:%s
+' "$(openssl passwd -6 '비밀번호')" > deploy/auth/htpasswd   # nginx alpine은 bcrypt 미지원 → SHA-512
+  HTTP_BIND=0.0.0.0 BASIC_AUTH="YouTube Collector" docker compose up -d
+  ```
+
+- Linux VM에서 `./data`를 연결할 때는 컨테이너 사용자(uid 10001)가 쓸 수 있게 `sudo chown -R 10001:10001 data`를 실행한다.
+- 클라우드(데이터센터 IP)에서는 크롤링 경로가 차단될 가능성이 높다. 배포 직후 크롤링 1건으로 실측하고, 막히면 API 경로만 사용한다.
+
 백엔드 테스트:
 
 ```powershell

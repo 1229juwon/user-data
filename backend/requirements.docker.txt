@@ -1,0 +1,8 @@
+# 컨테이너용 고정 버전. 로컬 개발 환경(.venv, 2026-11-26)과 같은 버전이다.
+fastapi==0.165.0
+httpx==0.28.1
+playwright==1.65.2
+pydantic==2.14.4
+python-dotenv==1.2.4
+starlette==1.10.0
+uvicorn[standard]==0.54.0

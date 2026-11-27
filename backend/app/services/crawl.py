@@ -43,24 +43,20 @@ class CrawlProcess:
         worker_path: Path = WORKER_PATH,
         python_executable: str = sys.executable,
     ) -> None:
+        # 값은 반드시 "--옵션=값" 형식으로 넘긴다. video_id와 검색어는 '-'로 시작할 수 있어
+        # "--옵션 값" 형식이면 argparse가 값을 옵션으로 오인한다.
         self._command = [
             python_executable,
             str(worker_path),
-            "--query",
-            query,
-            "--max-items",
-            str(max_items),
-            "--page-limit",
-            str(page_limit),
-            "--interval",
-            str(interval_sec),
-            "--captures-dir",
-            str(captures_dir),
-            "--capture-prefix",
-            capture_prefix,
+            f"--query={query}",
+            f"--max-items={max_items}",
+            f"--page-limit={page_limit}",
+            f"--interval={interval_sec}",
+            f"--captures-dir={captures_dir}",
+            f"--capture-prefix={capture_prefix}",
         ]
         if video_ids:
-            self._command += ["--video-ids", ",".join(video_ids)]
+            self._command.append(f"--video-ids={','.join(video_ids)}")
         self._process: subprocess.Popen[str] | None = None
 
     async def messages(self) -> AsyncIterator[dict[str, Any]]:

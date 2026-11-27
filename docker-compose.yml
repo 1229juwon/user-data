@@ -1,0 +1,39 @@
+# 로컬 컨테이너 실행 / 클라우드 VM 배포 공용.
+#   docker compose up -d --build
+#   화면: http://127.0.0.1:8080
+# 주요 환경 변수(셸 또는 루트의 .env):
+#   HTTP_BIND   기본 127.0.0.1 (이 PC에서만 접속). 외부 공개 시 0.0.0.0 + BASIC_AUTH 필수
+#   HTTP_PORT   기본 8080
+#   BASIC_AUTH  기본 off. 켜려면 인증 창 제목(예: "YouTube Collector") + deploy/auth/htpasswd
+#   DATA_DIR    기본 ./data (app.db, raw/, captures/). 로컬 서버와 컨테이너를 동시에 실행하지 않는다.
+name: youtube-info-collector
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file:
+      - path: .env
+        required: true
+    volumes:
+      - ${DATA_DIR:-./data}:/app/data
+    init: true
+    shm_size: "1gb"
+    restart: unless-stopped
+    expose:
+      - "8000"
+
+  frontend:
+    build:
+      context: ./frontend
+    environment:
+      BASIC_AUTH: ${BASIC_AUTH:-off}
+    volumes:
+      - ./deploy/auth:/etc/nginx/auth:ro
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped

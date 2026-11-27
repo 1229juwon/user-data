@@ -283,3 +283,27 @@ def test_both_mode_crawl_failure_is_published_immediately(tmp_path) -> None:
         await manager.shutdown()
 
     asyncio.run(run())
+
+
+def test_worker_command_accepts_values_starting_with_dash(tmp_path) -> None:
+    """Regression: YouTube video IDs (and queries) may start with '-'."""
+    import importlib.util
+
+    from app.services.crawl import WORKER_PATH, CrawlProcess
+
+    spec = importlib.util.spec_from_file_location("crawl_worker_fixture", WORKER_PATH)
+    assert spec is not None and spec.loader is not None
+    worker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(worker)
+
+    process = CrawlProcess(
+        query="-fixture query",
+        max_items=2,
+        captures_dir=tmp_path,
+        capture_prefix="fixture",
+        video_ids=["-abcDEF1234", "xyz"],
+    )
+    args = worker.build_parser().parse_args(process._command[2:])
+    assert args.query == "-fixture query"
+    assert args.video_ids == "-abcDEF1234,xyz"
+    assert args.max_items == 2

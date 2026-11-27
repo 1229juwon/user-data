@@ -301,9 +301,7 @@ def run(args: argparse.Namespace) -> int:
             browser.close()
 
 
-def main() -> int:
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="YouTube 페이지 수집 워커")
     parser.add_argument("--query", required=True)
     parser.add_argument("--max-items", type=int, required=True)
@@ -312,7 +310,13 @@ def main() -> int:
     parser.add_argument("--captures-dir", required=True)
     parser.add_argument("--capture-prefix", default="capture")
     parser.add_argument("--video-ids", default="", help="쉼표로 구분한 video_id. 주면 검색 없이 해당 시청 페이지만 수집")
-    args = parser.parse_args()
+    return parser
+
+
+def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    args = build_parser().parse_args()
     try:
         return run(args)
     except Exception as error:  # 워커 예외는 숨기지 않고 fatal로 보고
