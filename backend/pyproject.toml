@@ -21,5 +21,10 @@ dev = [
     "pytest>=8.0,<9.0",
 ]
 
+# backend/ 아래에 app, workers, tests가 함께 있어 자동 탐색이 실패하므로 app만 패키지로 지정한다.
+# workers/crawl_worker.py는 스크립트로 실행하므로 설치 대상이 아니다.
+[tool.setuptools.packages.find]
+include = ["app*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
