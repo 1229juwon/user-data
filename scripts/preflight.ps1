@@ -39,6 +39,14 @@ if (Test-Path (Join-Path $root "frontend\node_modules")) { Write-Result "PASS" "
 $envFile = Join-Path $root ".env"
 $hasKey = (Test-Path $envFile) -and ((Get-Content $envFile -Encoding UTF8) -match "^YOUTUBE_API_KEY=.+")
 if ($hasKey) { Write-Result "PASS" "YOUTUBE_API_KEY 설정" } else { Write-Result "FAIL" "YOUTUBE_API_KEY 설정" ".env 확인" }
+$hasSubKey = (Test-Path $envFile) -and ((Get-Content $envFile -Encoding UTF8) -match "^YOUTUBE_API_KEY_SUB=.+")
+if ($hasSubKey) { Write-Result "PASS" "YOUTUBE_API_KEY_SUB 설정" } else { Write-Result "WARN" "YOUTUBE_API_KEY_SUB 설정" "보조 키 없음: 기본 키 한도 초과 시 바로 크롤링 경로로 전환" }
+
+# 4-1. 영상 다운로드(yt-dlp, ffmpeg)
+$ytdlp = & $python -m yt_dlp --version 2>$null
+if ($LASTEXITCODE -eq 0) { Write-Result "PASS" "yt-dlp $ytdlp" } else { Write-Result "WARN" "yt-dlp" "영상 다운로드 불가: pip install yt-dlp" }
+$ffmpeg = & $python -c "import sys; sys.path.insert(0, r'$root\backend'); from app.services.video_download import find_ffmpeg; print(find_ffmpeg() or '')" 2>$null
+if ($ffmpeg) { Write-Result "PASS" "ffmpeg" } else { Write-Result "WARN" "ffmpeg" "없으면 영상·음성 분리 포맷만 있는 영상은 다운로드 실패 (pip install imageio-ffmpeg)" }
 
 # 5. 포트
 foreach ($port in 8000, 5173) {

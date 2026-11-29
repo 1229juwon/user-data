@@ -43,6 +43,18 @@ export interface ItemRecord {
   error_message: string | null
 }
 
+export interface VideoDownloadStatus {
+  video_id: string
+  status: 'none' | 'downloading' | 'done' | 'error'
+  file_name: string | null
+  file_size: number | null
+  format_id: string | null
+  started_at: string | null
+  downloaded_at: string | null
+  elapsed_sec: number | null
+  error_message: string | null
+}
+
 export type JobEventType =
   | 'job_started'
   | 'item_collected'
@@ -103,6 +115,10 @@ export const api = {
   getRaw: (itemId: string) => request<unknown>(`/items/${itemId}/raw`),
   eventsUrl: (jobId: string) => `${BASE}/jobs/${jobId}/events`,
   captureUrl: (itemId: string) => `${BASE}/items/${itemId}/capture`,
+  getVideoStatus: (itemId: string) => request<VideoDownloadStatus>(`/items/${itemId}/video/status`),
+  startVideoDownload: (itemId: string) =>
+    request<VideoDownloadStatus>(`/items/${itemId}/video`, { method: 'POST' }),
+  videoUrl: (itemId: string) => `${BASE}/items/${itemId}/video`,
 }
 
 export const SOURCE_LABEL: Record<SourceType, string> = {

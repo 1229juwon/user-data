@@ -6,6 +6,11 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from app.schemas import ItemRecord
 from app.services.jobs import JobManager
+from app.services.video_download import (
+    InvalidVideoIdError,
+    VideoDownloadBusyError,
+    VideoDownloader,
+)
 from app.storage import get_item, resolve_data_file
 
 
@@ -58,3 +63,43 @@ def get_item_capture(item_id: UUID, request: Request) -> FileResponse:
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Capture file is missing.")
     return FileResponse(path)
+
+
+def _downloader(request: Request) -> VideoDownloader:
+    downloader = getattr(request.app.state, "video_downloader", None)
+    if not isinstance(downloader, VideoDownloader):
+        raise HTTPException(status_code=503, detail="Video download service is not available.")
+    return downloader
+
+
+@router.get("/{item_id}/video/status")
+def get_item_video_status(item_id: UUID, request: Request) -> dict[str, object]:
+    item, _ = _item_or_404(item_id, request)
+    try:
+        return _downloader(request).status(item.video_id).to_dict()
+    except InvalidVideoIdError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.post("/{item_id}/video", status_code=202)
+async def start_item_video_download(item_id: UUID, request: Request) -> dict[str, object]:
+    item, _ = _item_or_404(item_id, request)
+    try:
+        status = await _downloader(request).start(item.video_id)
+    except InvalidVideoIdError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    except VideoDownloadBusyError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    return status.to_dict()
+
+
+@router.get("/{item_id}/video")
+def get_item_video_file(item_id: UUID, request: Request) -> FileResponse:
+    item, _ = _item_or_404(item_id, request)
+    try:
+        path = _downloader(request).media_path(item.video_id)
+    except InvalidVideoIdError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    if path is None:
+        raise HTTPException(status_code=404, detail="Downloaded video file is missing.")
+    return FileResponse(path, filename=path.name)
