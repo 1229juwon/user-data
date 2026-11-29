@@ -1,18 +1,19 @@
 import asyncio
 import sqlite3
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID
 
 from app.collectors.youtube_api import (
+    QUOTA_ERROR_REASONS,
     CollectedItem,
     YouTubeApiClient,
     YouTubeApiCollector,
     YouTubeApiError,
 )
-from app.config import youtube_api_key
+from app.config import youtube_api_keys
 from app.db import DATABASE_PATH, PROJECT_ROOT
 from app.schemas import (
     CollectionJob,
@@ -35,14 +36,14 @@ from app.storage import create_job, save_item, update_job
 
 
 ClientFactory = Callable[
-    [str, Callable[[str, int, bool], Awaitable[None]]],
+    [list[str], Callable[[str, int, bool], Awaitable[None]]],
     YouTubeApiClient,
 ]
-ApiKeyProvider = Callable[[], str]
+# 기본 키 → 보조 키 순서의 키 목록(단일 문자열도 허용).
+ApiKeyProvider = Callable[[], str | Sequence[str]]
 
-# API 쿼터 소진·한도 초과로 판단하는 YouTube API 오류 reason 값.
-# 이 경우 API 단독 모드에서는 크롤링 경로로 전환한다(CLAUDE.md 6장).
-QUOTA_ERROR_REASONS = {"quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded"}
+# QUOTA_ERROR_REASONS(youtube_api.py): 모든 API 키가 한도 초과이면
+# API 단독 모드에서는 크롤링 경로로 전환한다(CLAUDE.md 6장).
 
 
 class CrawlSource(Protocol):
@@ -105,7 +106,7 @@ class JobManager:
         event_broker: JobEventBroker | None = None,
         db_path: Path = DATABASE_PATH,
         project_root: Path = PROJECT_ROOT,
-        api_key_provider: ApiKeyProvider = youtube_api_key,
+        api_key_provider: ApiKeyProvider = youtube_api_keys,
         client_factory: ClientFactory | None = None,
         crawl_factory: CrawlFactory | None = None,
     ) -> None:
@@ -131,9 +132,10 @@ class JobManager:
         *,
         source_type: SourceType = SourceType.LIVE,
     ) -> CollectionJob:
-        api_key: str | None = None
+        api_key: list[str] | None = None
         if request.methods in (CollectionMethod.API, CollectionMethod.BOTH):
-            api_key = self._api_key_provider()
+            provided = self._api_key_provider()
+            api_key = [provided] if isinstance(provided, str) else list(provided)
         async with self._lock:
             if self._active_job_id is not None:
                 raise JobConflictError("Another collection job is already running.")
@@ -174,7 +176,7 @@ class JobManager:
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
 
-    async def _run(self, job: CollectionJob, api_key: str | None) -> None:
+    async def _run(self, job: CollectionJob, api_key: list[str] | None) -> None:
         paths = (
             ["api", "crawl"]
             if job.methods is CollectionMethod.BOTH
@@ -300,7 +302,7 @@ class JobManager:
                 self._tasks.pop(job.id, None)
                 self._process_lock.release()
 
-    async def _run_api(self, state: _RunState, api_key: str) -> None:
+    async def _run_api(self, state: _RunState, api_key: list[str]) -> None:
         job = state.job
 
         async def record_quota(method: str, units: int, confirmed: bool) -> None:
@@ -318,10 +320,27 @@ class JobManager:
                     "request_method": method,
                     "request_cost": units,
                     "confirmed": confirmed,
+                    # 요청을 보낸 키의 라벨(main/sub)만 담는다. 키 값은 넣지 않는다.
+                    "api_key": client.active_key_label,
+                },
+            )
+
+        async def record_key_switch(previous: str, current: str, reason: str) -> None:
+            state.path_errors.append(f"API: {reason} → 보조 키로 전환")
+            await self._publish(
+                job.id,
+                JobEventType.METHOD_SWITCHED,
+                {
+                    "from": "api",
+                    "to": "api",
+                    "api_key_from": previous,
+                    "api_key_to": current,
+                    "reason": reason,
                 },
             )
 
         client = self._client_factory(api_key, record_quota)
+        client.on_key_switched = record_key_switch
         try:
             collector = YouTubeApiCollector(client, source_type=job.source_type)
             async for result in collector.collect(
