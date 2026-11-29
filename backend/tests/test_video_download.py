@@ -44,6 +44,7 @@ def test_download_success_writes_record(tmp_path) -> None:
         assert status.file_name == f"{VIDEO_ID}.mp4"
         assert status.file_size == len(b"fixture-video")
         assert status.format_id == "18"
+        assert status.source_type == "live"
         assert downloader.media_path(VIDEO_ID) is not None
         record = json.loads(
             (tmp_path / "data" / "videos" / f"{VIDEO_ID}.download.json").read_text(encoding="utf-8")
@@ -121,6 +122,8 @@ def test_command_uses_merge_when_ffmpeg_available(tmp_path) -> None:
     assert "--ffmpeg-location=C:/fixture/ffmpeg.exe" in command
 
     without = VideoDownloader(project_root=tmp_path, ffmpeg_path=None)
+    single = next(p for p in without._command(VIDEO_ID) if p.startswith("--format="))
+    assert all("height<=720" in option for option in single.removeprefix("--format=").split("/"))
     assert not any(part.startswith("--ffmpeg-location") for part in without._command(VIDEO_ID))
 
 

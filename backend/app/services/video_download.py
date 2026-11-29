@@ -26,17 +26,20 @@ from pathlib import Path
 from typing import Any
 
 from app.db import PROJECT_ROOT
-from app.schemas import utc_now
+from app.schemas import SourceType, utc_now
 
 VIDEO_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{11}$")
 # ffmpeg 없음: 영상+음성이 한 파일에 든 포맷만.
-SINGLE_FILE_FORMAT = "best[ext=mp4][vcodec!=none][acodec!=none]/best[vcodec!=none][acodec!=none]"
+SINGLE_FILE_FORMAT = (
+    "best[height<=720][ext=mp4][vcodec!=none][acodec!=none]/"
+    "best[height<=720][vcodec!=none][acodec!=none]"
+)
 # ffmpeg 있음: 720p 이하 영상 + 음성을 받아 mp4로 병합.
 # 브라우저 재생 호환을 위해 H.264(avc1) 영상을 먼저 고른다.
 MERGE_FORMAT = (
     "bv*[height<=720][vcodec^=avc1]+ba[ext=m4a]/"
     "bv*[height<=720][ext=mp4]+ba[ext=m4a]/bv*[height<=720]+ba/"
-    "b[height<=720]/b"
+    "b[height<=720]"
 )
 MAX_FILESIZE = "500M"
 DOWNLOAD_TIMEOUT_SEC = 15 * 60
@@ -76,6 +79,8 @@ class VideoDownloadStatus:
     downloaded_at: str | None = None
     elapsed_sec: float | None = None
     error_message: str | None = None
+    # 화면 버튼으로 받는 파일은 그 시점에 네트워크로 받으므로 항상 live다.
+    source_type: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -161,6 +166,7 @@ class VideoDownloader:
             self._active[video_id] = VideoDownloadStatus(
                 video_id=video_id,
                 status="downloading",
+                source_type=SourceType.LIVE.value,
                 started_at=utc_now().isoformat(),
             )
             self._tasks[video_id] = asyncio.create_task(self._run(video_id))
@@ -182,6 +188,8 @@ class VideoDownloader:
             self._python,
             "-m",
             "yt_dlp",
+            # 사용자 설정 파일(쿠키·프록시 등)이 끼어들지 않게 한다.
+            "--ignore-config",
             "--no-playlist",
             "--no-progress",
             "--no-mtime",
@@ -238,6 +246,7 @@ class VideoDownloader:
             record = VideoDownloadStatus(
                 video_id=video_id,
                 status="done",
+                source_type=SourceType.LIVE.value,
                 file_name=path.name,
                 file_size=path.stat().st_size,
                 format_id=format_id,
@@ -252,6 +261,7 @@ class VideoDownloader:
             self._errors[video_id] = VideoDownloadStatus(
                 video_id=video_id,
                 status="error",
+                source_type=SourceType.LIVE.value,
                 started_at=active.started_at,
                 elapsed_sec=round(time.perf_counter() - self._started[video_id], 1),
                 error_message=str(error),
