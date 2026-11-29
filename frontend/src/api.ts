@@ -53,6 +53,7 @@ export interface VideoDownloadStatus {
   downloaded_at: string | null
   elapsed_sec: number | null
   error_message: string | null
+  source_type: SourceType | null
 }
 
 export type JobEventType =

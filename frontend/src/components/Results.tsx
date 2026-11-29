@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, formatCount, formatDateTime, type ItemRecord, type VideoDownloadStatus } from '../api'
+import { api, formatCount, formatDateTime, type ItemRecord, type SourceType, type VideoDownloadStatus } from '../api'
 import { MethodTag, Panel, SourceBadge } from './common'
 
 export interface VideoGroup {
@@ -183,6 +183,24 @@ function formatBytes(value: number | null): string {
   return `${(value / 1024 / 1024).toFixed(1)} MB`
 }
 
+function isToday(value: string): boolean {
+  const date = new Date(value)
+  const now = new Date()
+  return (
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+  )
+}
+
+// 오늘 받은 파일만 '실시간 실행'으로 보인다. 이전 날짜에 받아 둔 파일(리허설 등)은
+// 사전에 실제로 받아 둔 자료이므로 '실제 데이터 시연'으로 보인다 (CLAUDE.md 3장).
+function displaySourceType(status: VideoDownloadStatus): SourceType | null {
+  if (!status.source_type) return null
+  if (status.status === 'done' && status.downloaded_at && !isToday(status.downloaded_at)) return 'prefetched'
+  return status.source_type
+}
+
 // 영상 파일 다운로드(yt-dlp). 사용자가 버튼을 누를 때만 실행한다.
 function VideoDownload({ itemId, videoId }: { itemId: string; videoId: string }) {
   const [status, setStatus] = useState<VideoDownloadStatus | null>(null)
@@ -226,6 +244,11 @@ function VideoDownload({ itemId, videoId }: { itemId: string; videoId: string })
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <h4 className="text-sm font-semibold text-slate-800">영상 파일</h4>
         <span className="text-xs text-slate-400">yt-dlp · {videoId}</span>
+        {status && displaySourceType(status) ? (
+          <SourceBadge sourceType={displaySourceType(status) as SourceType} />
+        ) : status?.status === 'done' ? (
+          <span className="text-xs text-slate-400">출처 미기록</span>
+        ) : null}
         {status?.status !== 'done' && (
           <button
             type="button"
@@ -237,6 +260,11 @@ function VideoDownload({ itemId, videoId }: { itemId: string; videoId: string })
           </button>
         )}
       </div>
+      {status?.status === 'none' && (
+        <div className="text-sm text-slate-500">
+          버튼을 누르면 지금 네트워크로 받아옵니다(실시간 실행). 사전 수집 자료가 아닙니다.
+        </div>
+      )}
       {downloading && (
         <div className="text-sm tabular-nums text-slate-600">
           다운로드 중 · 경과 {(status?.elapsed_sec ?? 0).toFixed(1)}초
@@ -248,7 +276,12 @@ function VideoDownload({ itemId, videoId }: { itemId: string; videoId: string })
         <>
           <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1.5 text-sm">
             <dt className="text-slate-500">다운로드 시점</dt>
-            <dd className="tabular-nums">{formatDateTime(status.downloaded_at)}</dd>
+            <dd className="tabular-nums">
+              {formatDateTime(status.downloaded_at)}
+              {status.downloaded_at && !isToday(status.downloaded_at) && (
+                <span className="ml-2 text-xs font-medium text-amber-700">이전 날짜에 받아 둔 파일</span>
+              )}
+            </dd>
             <dt className="text-slate-500">파일</dt>
             <dd className="break-all font-mono text-xs">data/videos/{status.file_name}</dd>
             <dt className="text-slate-500">크기 · 포맷</dt>
