@@ -247,3 +247,101 @@ def test_collect_fetches_details_when_limit_reached_before_last_page() -> None:
         assert sum(path.endswith("/videos") for path in paths) == 1
 
     asyncio.run(run())
+
+
+def test_quota_error_retries_same_request_with_sub_key() -> None:
+    """fixture: main key returns quotaExceeded, sub key succeeds."""
+
+    async def run() -> None:
+        used_keys: list[str] = []
+        switches: list[tuple[str, str, str]] = []
+        quota: list[tuple[str, int, bool]] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            key = request.headers["x-goog-api-key"]
+            used_keys.append(key)
+            if key == "fixture-main":
+                return httpx.Response(
+                    403, json={"error": {"errors": [{"reason": "quotaExceeded"}]}}
+                )
+            return httpx.Response(200, json={"items": []})
+
+        async def record_quota(method: str, units: int, confirmed: bool) -> None:
+            quota.append((method, units, confirmed))
+
+        async def record_switch(previous: str, current: str, reason: str) -> None:
+            switches.append((previous, current, reason))
+
+        client = YouTubeApiClient(
+            ["fixture-main", "fixture-sub"],
+            on_quota_used=record_quota,
+            on_key_switched=record_switch,
+            transport=httpx.MockTransport(handler),
+        )
+        try:
+            assert await client.search_page("q") == {"items": []}
+            assert await client.search_page("q") == {"items": []}
+        finally:
+            await client.close()
+
+        assert used_keys == ["fixture-main", "fixture-sub", "fixture-sub"]
+        assert switches == [
+            ("main", "sub", "YouTube API returned HTTP 403 (quotaExceeded).")
+        ]
+        assert all("fixture" not in reason for _, _, reason in switches)
+        assert len(quota) == 3
+
+    asyncio.run(run())
+
+
+def test_quota_error_on_all_keys_raises() -> None:
+    async def run() -> None:
+        async def ignore(*_: object) -> None:
+            return None
+
+        client = YouTubeApiClient(
+            ["fixture-main", "fixture-sub"],
+            on_quota_used=ignore,
+            transport=httpx.MockTransport(
+                lambda request: httpx.Response(
+                    403, json={"error": {"errors": [{"reason": "quotaExceeded"}]}}
+                )
+            ),
+        )
+        try:
+            with pytest.raises(YouTubeApiError) as caught:
+                await client.search_page("q")
+        finally:
+            await client.close()
+        assert caught.value.reason == "quotaExceeded"
+        assert client.active_key_label == "sub"
+
+    asyncio.run(run())
+
+
+def test_non_quota_error_does_not_switch_key() -> None:
+    async def run() -> None:
+        used_keys: list[str] = []
+
+        async def ignore(*_: object) -> None:
+            return None
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            used_keys.append(request.headers["x-goog-api-key"])
+            return httpx.Response(
+                400, json={"error": {"errors": [{"reason": "badRequest"}]}}
+            )
+
+        client = YouTubeApiClient(
+            ["fixture-main", "fixture-sub"],
+            on_quota_used=ignore,
+            transport=httpx.MockTransport(handler),
+        )
+        try:
+            with pytest.raises(YouTubeApiError):
+                await client.search_page("q")
+        finally:
+            await client.close()
+        assert used_keys == ["fixture-main"]
+
+    asyncio.run(run())

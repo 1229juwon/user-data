@@ -14,3 +14,12 @@ def youtube_api_key() -> str:
     if not value:
         raise RuntimeError("YOUTUBE_API_KEY is not configured.")
     return value
+
+
+def youtube_api_keys() -> list[str]:
+    """기본 키(YOUTUBE_API_KEY) 다음에 보조 키(YOUTUBE_API_KEY_SUB)를 순서대로 반환한다."""
+    keys = [youtube_api_key()]
+    sub = os.getenv("YOUTUBE_API_KEY_SUB", "").strip()
+    if sub and sub not in keys:
+        keys.append(sub)
+    return keys

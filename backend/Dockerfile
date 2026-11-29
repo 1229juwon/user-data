@@ -12,8 +12,9 @@ WORKDIR /app
 
 COPY backend/requirements.docker.txt /tmp/requirements.txt
 # libatomic1: Playwright 드라이버(Node)가 slim 이미지에서 실행되는 데 필요하다.
+# ffmpeg: yt-dlp가 영상·음성 스트림을 mp4로 병합하는 데 필요하다(PATH에서 찾는다).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libatomic1 \
+    && apt-get install -y --no-install-recommends libatomic1 ffmpeg \
     && pip install -r /tmp/requirements.txt \
     && python -m playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/* /tmp/requirements.txt
@@ -23,7 +24,7 @@ COPY backend/app /app/backend/app
 COPY backend/workers /app/backend/workers
 
 RUN useradd --create-home --uid 10001 app \
-    && mkdir -p /app/data/raw /app/data/captures \
+    && mkdir -p /app/data/raw /app/data/captures /app/data/videos \
     && chown -R app:app /app/data
 USER app
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, formatCount, formatDateTime, type ItemRecord } from '../api'
+import { api, formatCount, formatDateTime, type ItemRecord, type VideoDownloadStatus } from '../api'
 import { MethodTag, Panel, SourceBadge } from './common'
 
 export interface VideoGroup {
@@ -177,6 +177,97 @@ function RawJson({ itemId }: { itemId: string }) {
   )
 }
 
+function formatBytes(value: number | null): string {
+  if (value === null) return '—'
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`
+  return `${(value / 1024 / 1024).toFixed(1)} MB`
+}
+
+// 영상 파일 다운로드(yt-dlp). 사용자가 버튼을 누를 때만 실행한다.
+function VideoDownload({ itemId, videoId }: { itemId: string; videoId: string }) {
+  const [status, setStatus] = useState<VideoDownloadStatus | null>(null)
+  const [requestError, setRequestError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    setStatus(null)
+    setRequestError(null)
+    api
+      .getVideoStatus(itemId)
+      .then((value) => active && setStatus(value))
+      .catch((error: Error) => active && setRequestError(error.message))
+    return () => {
+      active = false
+    }
+  }, [itemId])
+
+  useEffect(() => {
+    if (status?.status !== 'downloading') return
+    const timer = window.setInterval(() => {
+      api
+        .getVideoStatus(itemId)
+        .then(setStatus)
+        .catch((error: Error) => setRequestError(error.message))
+    }, 2000)
+    return () => window.clearInterval(timer)
+  }, [itemId, status?.status])
+
+  const start = () => {
+    setRequestError(null)
+    api
+      .startVideoDownload(itemId)
+      .then(setStatus)
+      .catch((error: Error) => setRequestError(error.message))
+  }
+
+  const downloading = status?.status === 'downloading'
+  return (
+    <div className="rounded-lg border border-slate-200 p-4">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <h4 className="text-sm font-semibold text-slate-800">영상 파일</h4>
+        <span className="text-xs text-slate-400">yt-dlp · {videoId}</span>
+        {status?.status !== 'done' && (
+          <button
+            type="button"
+            onClick={start}
+            disabled={downloading || status === null}
+            className="ml-auto rounded-md bg-sky-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+          >
+            {downloading ? '다운로드 중…' : status?.status === 'error' ? '다시 다운로드' : '영상 다운로드'}
+          </button>
+        )}
+      </div>
+      {downloading && (
+        <div className="text-sm tabular-nums text-slate-600">
+          다운로드 중 · 경과 {(status?.elapsed_sec ?? 0).toFixed(1)}초
+        </div>
+      )}
+      {status?.status === 'error' && <div className="text-sm text-rose-700">다운로드 실패: {status.error_message}</div>}
+      {requestError && <div className="text-sm text-rose-700">요청 실패: {requestError}</div>}
+      {status?.status === 'done' && (
+        <>
+          <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1.5 text-sm">
+            <dt className="text-slate-500">다운로드 시점</dt>
+            <dd className="tabular-nums">{formatDateTime(status.downloaded_at)}</dd>
+            <dt className="text-slate-500">파일</dt>
+            <dd className="break-all font-mono text-xs">data/videos/{status.file_name}</dd>
+            <dt className="text-slate-500">크기 · 포맷</dt>
+            <dd className="tabular-nums">
+              {formatBytes(status.file_size)} · format {status.format_id ?? '—'}
+            </dd>
+            <dt className="text-slate-500">소요 시간</dt>
+            <dd className="tabular-nums">{status.elapsed_sec !== null ? `${status.elapsed_sec.toFixed(1)}초` : '—'}</dd>
+          </dl>
+          <video controls preload="metadata" src={api.videoUrl(itemId)} className="mt-3 max-h-80 w-full rounded bg-black" />
+          <a href={api.videoUrl(itemId)} download className="mt-2 inline-block text-sm font-medium text-sky-700 hover:underline">
+            파일 저장
+          </a>
+        </>
+      )}
+    </div>
+  )
+}
+
 function CollectionRecord({ record }: { record: ItemRecord }) {
   const [captureFailed, setCaptureFailed] = useState(false)
   return (
@@ -282,6 +373,10 @@ export function ItemDetail({ group }: { group: VideoGroup }) {
             })}
           </tbody>
         </table>
+      </div>
+
+      <div className="mt-6">
+        <VideoDownload itemId={records[0].id} videoId={group.videoId} />
       </div>
 
       <h3 className="mb-2 mt-6 text-sm font-semibold text-slate-800">수집 기록</h3>

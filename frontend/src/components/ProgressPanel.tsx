@@ -29,6 +29,9 @@ function describeEvent(event: JobEvent): string {
         ? `쿼터 사용 ${String(d.request_method)} +${String(d.request_cost)} (누적 ${String(d.api_quota_used)})`
         : `쿼터 미확인 ${String(d.request_method)} — 응답을 받지 못한 요청`
     case 'method_switched':
+      if (d.api_key_to) {
+        return `API 키 전환: ${d.api_key_from === 'main' ? '기본 키' : String(d.api_key_from)} → ${d.api_key_to === 'sub' ? '보조 키' : String(d.api_key_to)} (${String(d.reason ?? '')})`
+      }
       if (d.to === null || d.to === undefined) {
         return `${d.from === 'crawl' ? '크롤링' : 'API'} 경로 중단 (${String(d.reason ?? '')})`
       }
@@ -121,7 +124,7 @@ export function ProgressPanel({
       </div>
 
       <div className="mt-2 text-xs text-slate-400">
-        응답을 받은 요청 수 × 공식 단가(각 1단위)로 계산한 합계입니다. 공식 한도는 search.list 하루 100회, 그 밖의 요청 하루 10,000단위로 서로 별도입니다.
+        응답을 받은 요청 수 × 공식 단가(각 1단위)로 계산한 합계입니다. 공식 한도는 search.list 하루 100회, 그 밖의 요청 하루 10,000단위로 서로 별도이며 API 키마다 따로 적용됩니다. 보조 키로 전환되면 합계에 기본 키와 보조 키 사용량이 함께 들어가고, 아래 요청 횟수는 키별로 나눠 표시합니다.
       </div>
       {(Object.keys(quota.calls).length > 0 || quota.unconfirmed > 0 || crawlPages !== null) && (
         <div className="mt-3 flex flex-wrap gap-2 text-xs text-slate-600">
@@ -132,7 +135,7 @@ export function ProgressPanel({
           )}
           {Object.entries(quota.calls).map(([method, count]) => (
             <span key={method} className="rounded bg-slate-100 px-2 py-1 tabular-nums">
-              {method} {count}회{method === 'search.list' ? ' (하루 한도 100회)' : ''}
+              {method} {count}회{method.endsWith('search.list') ? ' (키별 하루 한도 100회)' : ''}
             </span>
           ))}
           {quota.unconfirmed > 0 && (

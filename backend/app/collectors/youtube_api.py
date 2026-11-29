@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -15,6 +15,16 @@ MAX_RESULTS_PER_REQUEST = 50
 QUOTA_UNITS_PER_REQUEST = 1
 VIDEO_PARTS = "snippet,statistics,paidProductPlacementDetails"
 QuotaCallback = Callable[[str, int, bool], Awaitable[None]]
+# (이전 키 라벨, 새 키 라벨, 전환 사유) — 키 값 자체는 넘기지 않는다.
+KeySwitchCallback = Callable[[str, str, str], Awaitable[None]]
+
+# API 쿼터 소진·한도 초과로 판단하는 YouTube API 오류 reason 값.
+QUOTA_ERROR_REASONS = {"quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded"}
+KEY_LABELS = ("main", "sub")
+
+
+def _key_label(index: int) -> str:
+    return KEY_LABELS[index] if index < len(KEY_LABELS) else f"key{index + 1}"
 
 
 class YouTubeApiError(Exception):
@@ -32,13 +42,19 @@ class CollectedItem:
 class YouTubeApiClient:
     def __init__(
         self,
-        api_key: str,
+        api_key: str | Sequence[str],
         *,
         on_quota_used: QuotaCallback,
+        on_key_switched: KeySwitchCallback | None = None,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
-        self._api_key = api_key
+        keys = [api_key] if isinstance(api_key, str) else list(api_key)
+        if not keys:
+            raise ValueError("At least one YouTube API key is required.")
+        self._api_keys = keys
+        self._key_index = 0
         self._on_quota_used = on_quota_used
+        self.on_key_switched = on_key_switched
         self._client = httpx.Client(
             base_url=API_BASE_URL,
             timeout=httpx.Timeout(20.0, connect=10.0),
@@ -69,7 +85,29 @@ class YouTubeApiClient:
             {"part": VIDEO_PARTS, "id": ",".join(video_ids)},
         )
 
+    @property
+    def active_key_label(self) -> str:
+        return _key_label(self._key_index)
+
     async def _get(
+        self, endpoint: str, params: Mapping[str, str | int]
+    ) -> Mapping[str, Any]:
+        # 한도 초과 응답이면 다음 키(보조 키)로 같은 요청을 다시 보낸다.
+        while True:
+            try:
+                return await self._get_once(endpoint, params)
+            except YouTubeApiError as error:
+                if (
+                    error.reason not in QUOTA_ERROR_REASONS
+                    or self._key_index + 1 >= len(self._api_keys)
+                ):
+                    raise
+                previous = self.active_key_label
+                self._key_index += 1
+                if self.on_key_switched is not None:
+                    await self.on_key_switched(previous, self.active_key_label, str(error))
+
+    async def _get_once(
         self, endpoint: str, params: Mapping[str, str | int]
     ) -> Mapping[str, Any]:
         try:
@@ -77,7 +115,7 @@ class YouTubeApiClient:
                 self._client.get,
                 endpoint,
                 params=params,
-                headers={"X-Goog-Api-Key": self._api_key},
+                headers={"X-Goog-Api-Key": self._api_keys[self._key_index]},
             )
         except httpx.TimeoutException:
             await self._on_quota_used(

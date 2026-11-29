@@ -185,7 +185,8 @@ export default function App() {
           setProgress(data as unknown as ProgressSnapshot)
         } else if (event.event === 'quota_update') {
           setQuota((previous) => {
-            const method = String(data.request_method)
+            const method =
+              data.api_key === 'sub' ? `보조 키 · ${String(data.request_method)}` : String(data.request_method)
             if (!data.confirmed) {
               return { ...previous, unconfirmed: previous.unconfirmed + 1 }
             }
