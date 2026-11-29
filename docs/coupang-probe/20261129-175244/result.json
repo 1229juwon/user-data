@@ -1,0 +1,149 @@
+{
+  "query": "비타민",
+  "run_at": "2026-11-29T08:53:00.563993Z",
+  "interval_sec": 3.0,
+  "results": [
+    {
+      "attempt": "A-robots",
+      "tool": "httpx 0.29.0 (기본 User-Agent)",
+      "url": "https://www.coupang.com/robots.txt",
+      "started_at": "2026-11-29T08:52:44.201445Z",
+      "ok": false,
+      "status_code": 403,
+      "http_version": "HTTP/1.1",
+      "final_url": "https://www.coupang.com/robots.txt",
+      "redirects": [],
+      "request_user_agent": "python-httpx/0.29.0",
+      "headers": {
+        "server": "AkamaiGHost",
+        "content-type": "text/html",
+        "content-length": "381",
+        "x-reference-error": "18.6a3c117.1795942364.831251e3"
+      },
+      "body_length": 381,
+      "body_head": "<HTML><HEAD>\n<TITLE>Access Denied</TITLE>\n</HEAD><BODY>\n<H1>Access Denied</H1>\n \nYou don't have permission to access \"http&#58;&#47;&#47;www&#46;coupang&#46;com&#47;robots&#46;txt\" on this server.<P>\nReference&#32;&#35;18&#46;6a3c117&#46;1795942364&#46;831251e3\n<P>https&#58;&#47;&#47;errors&#46;edgesuite&#46;net&#47;18&#46;6a3c117&#46;1795942364&#46;831251e3</P>\n</BODY>\n</HTML>\n",
+      "body_file": "A-robots-body.txt",
+      "elapsed_sec": 0.346
+    },
+    {
+      "attempt": "B-http-get",
+      "tool": "httpx 0.29.0 (기본 User-Agent)",
+      "url": "https://www.coupang.com/np/search?q=%EB%B9%84%ED%83%80%EB%AF%BC",
+      "started_at": "2026-11-29T08:52:47.547138Z",
+      "ok": false,
+      "status_code": 403,
+      "http_version": "HTTP/1.1",
+      "final_url": "https://www.coupang.com/np/search?q=%EB%B9%84%ED%83%80%EB%AF%BC",
+      "redirects": [],
+      "request_user_agent": "python-httpx/0.29.0",
+      "headers": {
+        "server": "AkamaiGHost",
+        "content-type": "text/html",
+        "content-length": "387",
+        "x-reference-error": "18.16a3c117.1795942367.7f6d8cc0"
+      },
+      "body_length": 387,
+      "body_head": "<HTML><HEAD>\n<TITLE>Access Denied</TITLE>\n</HEAD><BODY>\n<H1>Access Denied</H1>\n \nYou don't have permission to access \"http&#58;&#47;&#47;www&#46;coupang&#46;com&#47;np&#47;search&#63;\" on this server.<P>\nReference&#32;&#35;18&#46;16a3c117&#46;1795942367&#46;7f6d8cc0\n<P>https&#58;&#47;&#47;errors&#46;edgesuite&#46;net&#47;18&#46;16a3c117&#46;1795942367&#46;7f6d8cc0</P>\n</BODY>\n</HTML>\n",
+      "body_file": "B-http-get-body.txt",
+      "elapsed_sec": 0.261
+    },
+    {
+      "attempt": "C-playwright-headless",
+      "tool": "Playwright Chromium (headless), 위장 옵션 없음",
+      "url": "https://www.coupang.com/np/search?q=%EB%B9%84%ED%83%80%EB%AF%BC",
+      "started_at": "2026-11-29T08:52:50.953502Z",
+      "status_code": 403,
+      "final_url": "https://www.coupang.com/np/search?q=%EB%B9%84%ED%83%80%EB%AF%BC",
+      "final_host": "www.coupang.com",
+      "headers": {
+        "server": "AkamaiGHost",
+        "content-type": "text/html",
+        "content-length": "385",
+        "x-reference-error": "18.ca3c117.1795942373.3e742e2f"
+      },
+      "document_responses": [
+        {
+          "url": "https://www.coupang.com/np/search?q=%EB%B9%84%ED%83%80%EB%AF%BC",
+          "status": 403
+        }
+      ],
+      "page": {
+        "title": "Access Denied",
+        "body_text_head": "Access Denied\nYou don't have permission to access \"http://www.coupang.com/np/search?\" on this server.\n\nReference #18.ca3c117.1795942373.3e742e2f\n\nhttps://errors.edgesuite.net/18.ca3c117.1795942373.3e742e2f",
+        "body_text_length": 205,
+        "counts": {
+          "ul#productList > li": 0,
+          "li.search-product": 0,
+          "[class*=\"ProductUnit\"]": 0,
+          "a[href*=\"/vp/products/\"]": 0,
+          "ad-badge 계열([class*=\"ad-badge\"])": 0,
+          "iframe": 0,
+          "captcha 계열(iframe[src*=captcha], [id*=captcha])": 0
+        },
+        "webdriver_flag": true,
+        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36"
+      },
+      "cookie_names": [],
+      "html_file": "C-playwright-headless-page.html",
+      "capture_file": "C-playwright-headless-capture.png",
+      "product_like_elements": 0,
+      "ok": false,
+      "elapsed_sec": 3.745
+    },
+    {
+      "attempt": "D-playwright-headed",
+      "tool": "Playwright Chromium (headed(창 표시)), 위장 옵션 없음",
+      "url": "https://www.coupang.com/np/search?q=%EB%B9%84%ED%83%80%EB%AF%BC",
+      "started_at": "2026-11-29T08:52:57.699014Z",
+      "status_code": 200,
+      "final_url": "https://www.coupang.com/np/search?q=%EB%B9%84%ED%83%80%EB%AF%BC",
+      "final_host": "www.coupang.com",
+      "headers": {
+        "content-type": "text/html",
+        "content-length": "1152",
+        "x-akamai-transformed": "0 - 0 -",
+        "cache-control": "no-store"
+      },
+      "document_responses": [
+        {
+          "url": "https://www.coupang.com/np/search?q=%EB%B9%84%ED%83%80%EB%AF%BC",
+          "status": 200
+        },
+        {
+          "url": "https://www.coupang.com/np/search?q=%EB%B9%84%ED%83%80%EB%AF%BC",
+          "status": 403
+        }
+      ],
+      "page": {
+        "title": "Access Denied",
+        "body_text_head": "Access Denied\nYou don't have permission to access \"http://www.coupang.com/np/search?\" on this server.\n\nReference #18.6a3c117.1795942379.8312ca89\n\nhttps://errors.edgesuite.net/18.6a3c117.1795942379.8312ca89",
+        "body_text_length": 205,
+        "counts": {
+          "ul#productList > li": 0,
+          "li.search-product": 0,
+          "[class*=\"ProductUnit\"]": 0,
+          "a[href*=\"/vp/products/\"]": 0,
+          "ad-badge 계열([class*=\"ad-badge\"])": 0,
+          "iframe": 0,
+          "captcha 계열(iframe[src*=captcha], [id*=captcha])": 0
+        },
+        "webdriver_flag": true,
+        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+      },
+      "cookie_names": [
+        "_abck",
+        "ak_bmsc",
+        "bm_lso",
+        "bm_s",
+        "bm_sc",
+        "bm_so",
+        "bm_sz"
+      ],
+      "html_file": "D-playwright-headed-page.html",
+      "capture_file": "D-playwright-headed-capture.png",
+      "product_like_elements": 0,
+      "ok": false,
+      "elapsed_sec": 2.864
+    }
+  ]
+}
